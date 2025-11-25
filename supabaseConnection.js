@@ -1,86 +1,75 @@
 /**
- * Módulo de conexión y operaciones con Supabase
+ * Módulo de conexión y operaciones con localStorage
  * KILLA Joyas Personalizadas - Proporciona funciones CRUD para productos
+ * Versión sin Supabase usando localStorage
  */
 
 class SupabaseConnection {
     constructor() {
-        this.supabase = null;
         this.isInitialized = false;
+        this.storageKey = 'killa_productos';
         this.initializeConnection();
     }
 
     /**
-     * Inicializa la conexión con Supabase
+     * Inicializa la conexión con localStorage
      */
     initializeConnection() {
         try {
-            // Verificar que las configuraciones estén disponibles
-            if (!window.SUPABASE_CONFIG || !window.SUPABASE_CONFIG.url || !window.SUPABASE_CONFIG.key) {
-                throw new Error('Configuración de Supabase no encontrada. Verifica config.js');
+            // Inicializar almacenamiento si no existe
+            if (!localStorage.getItem(this.storageKey)) {
+                localStorage.setItem(this.storageKey, JSON.stringify([]));
             }
-
-            // Crear cliente Supabase
-            this.supabase = supabase.createClient(
-                window.SUPABASE_CONFIG.url,
-                window.SUPABASE_CONFIG.key,
-                window.SUPABASE_CONFIG.options || {}
-            );
 
             this.isInitialized = true;
-            console.log('✅ Conexión con Supabase inicializada correctamente');
-            
-            // Verificar conexión
-            this.testConnection();
+            console.log('✅ Almacenamiento local inicializado correctamente');
             
         } catch (error) {
-            console.error('❌ Error al inicializar Supabase:', error);
-            this.showNotification('Error de conexión: ' + error.message, 'error');
+            console.error('❌ Error al inicializar almacenamiento:', error);
+            this.showNotification('Error: ' + error.message, 'error');
         }
     }
 
     /**
-     * Prueba la conexión con Supabase
+     * Obtiene los datos del almacenamiento
      */
-    async testConnection() {
+    getStorageData() {
         try {
-            const { data, error } = await this.supabase
-                .from(window.TABLE_CONFIG.tableName)
-                .select('count', { count: 'exact', head: true });
-            
-            if (error) {
-                throw error;
-            }
-            
-            console.log('✅ Conexión con la base de datos verificada');
+            const data = localStorage.getItem(this.storageKey);
+            return data ? JSON.parse(data) : [];
         } catch (error) {
-            console.error('❌ Error al verificar conexión:', error);
+            console.error('Error al leer almacenamiento:', error);
+            return [];
         }
     }
 
     /**
-     * Obtiene todos los productos de la base de datos
+     * Guarda los datos en el almacenamiento
+     */
+    saveStorageData(data) {
+        try {
+            localStorage.setItem(this.storageKey, JSON.stringify(data));
+        } catch (error) {
+            console.error('Error al guardar almacenamiento:', error);
+        }
+    }
+
+    /**
+     * Obtiene todos los productos
      * @returns {Promise<Object>} Resultado de la consulta
      */
     async getAllProducts() {
         try {
             if (!this.isInitialized) {
-                throw new Error('Conexión no inicializada');
+                throw new Error('Almacenamiento no inicializado');
             }
 
-            const { data, error, count } = await this.supabase
-                .from(window.TABLE_CONFIG.tableName)
-                .select('*', { count: 'exact' })
-                .order('created_at', { ascending: false });
-
-            if (error) {
-                throw error;
-            }
-
+            const data = this.getStorageData();
+            
             return {
                 success: true,
                 data: data || [],
-                count: count,
+                count: data.length,
                 message: 'Datos obtenidos correctamente'
             };
 
@@ -103,22 +92,19 @@ class SupabaseConnection {
     async getProductById(id) {
         try {
             if (!this.isInitialized) {
-                throw new Error('Conexión no inicializada');
+                throw new Error('Almacenamiento no inicializado');
             }
 
-            const { data, error } = await this.supabase
-                .from(window.TABLE_CONFIG.tableName)
-                .select('*')
-                .eq('id', id)
-                .single();
+            const data = this.getStorageData();
+            const product = data.find(p => p.id === id);
 
-            if (error) {
-                throw error;
+            if (!product) {
+                throw new Error('Producto no encontrado');
             }
 
             return {
                 success: true,
-                data: data,
+                data: product,
                 message: 'Producto encontrado'
             };
 
@@ -141,23 +127,23 @@ class SupabaseConnection {
     async searchProducts(searchTerm) {
         try {
             if (!this.isInitialized) {
-                throw new Error('Conexión no inicializada');
+                throw new Error('Almacenamiento no inicializado');
             }
 
-            const { data, error } = await this.supabase
-                .from(window.TABLE_CONFIG.tableName)
-                .select('*')
-                .or(`nombre.ilike.%${searchTerm}%,tipo.ilike.%${searchTerm}%,material.ilike.%${searchTerm}%,descripcion.ilike.%${searchTerm}%`)
-                .order('created_at', { ascending: false });
-
-            if (error) {
-                throw error;
-            }
+            const data = this.getStorageData();
+            const searchLower = searchTerm.toLowerCase();
+            
+            const filtered = data.filter(product => 
+                product.nombre.toLowerCase().includes(searchLower) ||
+                product.tipo.toLowerCase().includes(searchLower) ||
+                product.material.toLowerCase().includes(searchLower) ||
+                product.descripcion.toLowerCase().includes(searchLower)
+            );
 
             return {
                 success: true,
-                data: data || [],
-                message: `Se encontraron ${data?.length || 0} resultados`
+                data: filtered,
+                message: `Se encontraron ${filtered.length} resultados`
             };
 
         } catch (error) {
@@ -179,7 +165,7 @@ class SupabaseConnection {
     async createProduct(productData) {
         try {
             if (!this.isInitialized) {
-                throw new Error('Conexión no inicializada');
+                throw new Error('Almacenamiento no inicializado');
             }
 
             // Validar datos antes de enviar
@@ -188,8 +174,14 @@ class SupabaseConnection {
                 throw new Error(validationResult.message);
             }
 
-            // Preparar datos para inserción
-            const dataToInsert = {
+            const data = this.getStorageData();
+            
+            // Generar nuevo ID
+            const newId = data.length > 0 ? Math.max(...data.map(p => p.id)) + 1 : 1;
+            
+            // Crear nuevo producto
+            const newProduct = {
+                id: newId,
                 nombre: productData.nombre.trim(),
                 tipo: productData.tipo.trim(),
                 material: productData.material.trim(),
@@ -201,18 +193,13 @@ class SupabaseConnection {
                 updated_at: new Date().toISOString()
             };
 
-            const { data, error } = await this.supabase
-                .from(window.TABLE_CONFIG.tableName)
-                .insert([dataToInsert])
-                .select();
-
-            if (error) {
-                throw error;
-            }
+            // Agregar al almacenamiento
+            data.push(newProduct);
+            this.saveStorageData(data);
 
             return {
                 success: true,
-                data: data[0],
+                data: newProduct,
                 message: '✨ Joya registrada exitosamente'
             };
 
@@ -236,7 +223,7 @@ class SupabaseConnection {
     async updateProduct(id, productData) {
         try {
             if (!this.isInitialized) {
-                throw new Error('Conexión no inicializada');
+                throw new Error('Almacenamiento no inicializado');
             }
 
             // Validar datos antes de enviar
@@ -245,8 +232,16 @@ class SupabaseConnection {
                 throw new Error(validationResult.message);
             }
 
-            // Preparar datos para actualización
-            const dataToUpdate = {
+            const data = this.getStorageData();
+            const productIndex = data.findIndex(p => p.id === id);
+
+            if (productIndex === -1) {
+                throw new Error('Producto no encontrado para actualizar');
+            }
+
+            // Actualizar producto
+            data[productIndex] = {
+                ...data[productIndex],
                 nombre: productData.nombre.trim(),
                 tipo: productData.tipo.trim(),
                 material: productData.material.trim(),
@@ -257,23 +252,11 @@ class SupabaseConnection {
                 updated_at: new Date().toISOString()
             };
 
-            const { data, error } = await this.supabase
-                .from(window.TABLE_CONFIG.tableName)
-                .update(dataToUpdate)
-                .eq('id', id)
-                .select();
-
-            if (error) {
-                throw error;
-            }
-
-            if (!data || data.length === 0) {
-                throw new Error('No se encontró el producto para actualizar');
-            }
+            this.saveStorageData(data);
 
             return {
                 success: true,
-                data: data[0],
+                data: data[productIndex],
                 message: '💎 Joya actualizada exitosamente'
             };
 
@@ -296,26 +279,23 @@ class SupabaseConnection {
     async deleteProduct(id) {
         try {
             if (!this.isInitialized) {
-                throw new Error('Conexión no inicializada');
+                throw new Error('Almacenamiento no inicializado');
             }
 
-            const { data, error } = await this.supabase
-                .from(window.TABLE_CONFIG.tableName)
-                .delete()
-                .eq('id', id)
-                .select();
+            const data = this.getStorageData();
+            const productIndex = data.findIndex(p => p.id === id);
 
-            if (error) {
-                throw error;
+            if (productIndex === -1) {
+                throw new Error('Producto no encontrado para eliminar');
             }
 
-            if (!data || data.length === 0) {
-                throw new Error('No se encontró el producto para eliminar');
-            }
+            const deletedProduct = data[productIndex];
+            data.splice(productIndex, 1);
+            this.saveStorageData(data);
 
             return {
                 success: true,
-                data: data[0],
+                data: deletedProduct,
                 message: '🗑️ Joya eliminada exitosamente'
             };
 
