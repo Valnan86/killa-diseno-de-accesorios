@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KILLA - Joyas Personalizadas</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>✨ KILLA - Joyas Personalizadas ✨</h1>
+            <p class="tagline">Lujo y elegancia en cada pieza</p>
+        </header>
+
+        <!-- Formulario de Registro de Productos -->
+        <section class="form-section">
+            <h2>➕ Agregar Nueva Joya</h2>
+            <form id="productForm">
+                <div class="form-group">
+                    <label for="nombre">Nombre del Producto:</label>
+                    <input type="text" id="nombre" name="nombre" placeholder="Ej: Collar de Diamantes" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="tipo">Tipo de Joya:</label>
+                    <select id="tipo" name="tipo" required>
+                        <option value="">-- Seleccionar tipo --</option>
+                        <option value="Collar">Collar</option>
+                        <option value="Manilla">Manilla</option>
+                        <option value="Arete">Arete</option>
+                        <option value="Accesorio">Accesorio Personalizado</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="material">Material:</label>
+                    <input type="text" id="material" name="material" placeholder="Ej: Oro, Plata, Acero Inoxidable" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="precio">Precio (Bs.):</label>
+                    <input type="number" id="precio" name="precio" step="0.01" min="0" placeholder="0.00" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="stock">Stock Disponible:</label>
+                    <input type="number" id="stock" name="stock" min="0" placeholder="0" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="descripcion">Descripción Detallada:</label>
+                    <textarea id="descripcion" name="descripcion" rows="4" placeholder="Describe las características y detalles de la joya..." required></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="personalizacion">Opciones de Personalización:</label>
+                    <textarea id="personalizacion" name="personalizacion" rows="3" placeholder="Ej: Grabado de iniciales, Color de piedra, Tamaño..."></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary">Registrar Joya</button>
+                <button type="reset" class="btn btn-secondary">Limpiar Formulario</button>
+            </form>
+        </section>
+
+        <!-- Tabla de Joyas -->
+        <section class="table-section">
+            <h2>💎 Catálogo de Joyas KILLA</h2>
+            <div class="table-controls">
+                <button id="refreshTable" class="btn btn-info">Actualizar Catálogo</button>
+                <input type="text" id="searchInput" placeholder="Buscar joyas por nombre, tipo o material...">
+            </div>
+            
+            <div class="table-container">
+                <table id="productsTable">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Nombre</th>
+                            <th>Tipo</th>
+                            <th>Material</th>
+                            <th>Precio (Bs.)</th>
+                            <th>Stock</th>
+                            <th>Descripción</th>
+                            <th>Fecha Registro</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="productsTableBody">
+                        <!-- Los datos se cargarán dinámicamente -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <!-- Modal de Edición -->
+    <div id="editModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Editar Joya</h3>
+                <span class="close">&times;</span>
+            </div>
+            
+            <div class="modal-body">
+                <form id="editProductForm">
+                    <input type="hidden" id="editId" name="id">
+                    
+                    <div class="form-group">
+                        <label for="editNombre">Nombre del Producto:</label>
+                        <input type="text" id="editNombre" name="nombre" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="editTipo">Tipo de Joya:</label>
+                        <select id="editTipo" name="tipo" required>
+                            <option value="">-- Seleccionar tipo --</option>
+                            <option value="Collar">Collar</option>
+                            <option value="Manilla">Manilla</option>
+                            <option value="Arete">Arete</option>
+                            <option value="Accesorio">Accesorio Personalizado</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="editMaterial">Material:</label>
+                        <input type="text" id="editMaterial" name="material" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="editPrecio">Precio (Bs.):</label>
+                        <input type="number" id="editPrecio" name="precio" step="0.01" min="0" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="editStock">Stock Disponible:</label>
+                        <input type="number" id="editStock" name="stock" min="0" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="editDescripcion">Descripción Detallada:</label>
+                        <textarea id="editDescripcion" name="descripcion" rows="4" required></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="editPersonalizacion">Opciones de Personalización:</label>
+                        <textarea id="editPersonalizacion" name="personalizacion" rows="3"></textarea>
+                    </div>
+
+                    <div class="modal-buttons">
+                        <button type="submit" class="btn btn-success">Guardar Cambios</button>
+                        <button type="button" class="btn btn-secondary" id="cancelEdit">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmación para Eliminar -->
+    <div id="deleteModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Confirmar Eliminación</h3>
+                <span class="close">&times;</span>
+            </div>
+            
+            <div class="modal-body">
+                <p>¿Está seguro de que desea eliminar esta joya del catálogo?</p>
+                <p><strong id="deleteProductName"></strong></p>
+                
+                <div class="modal-buttons">
+                    <button type="button" class="btn btn-danger" id="confirmDelete">Eliminar</button>
+                    <button type="button" class="btn btn-secondary" id="cancelDelete">Cancelar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mensajes de Notificación -->
+    <div id="notification" class="notification"></div>
+
+    <!-- Scripts -->
+    <script src="config.js"></script>
+    <script src="supabaseConnection.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
